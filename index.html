@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Base64 Decoder • Offline</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #111827;
+        --muted: #94a3b8;
+        --accent: #22c55e;
+        --danger: #ef4444;
+        --fg: #e5e7eb;
+        --card: #0b1220;
+        --border: #1f2937;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
+          Ubuntu, Cantarell, Noto Sans, sans-serif;
+        background: linear-gradient(145deg, #0b1220, #0f172a);
+        color: var(--fg);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .wrap {
+        width: min(1000px, 96vw);
+        margin: 4vh auto;
+      }
+      .card {
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.03),
+          rgba(255, 255, 255, 0.01)
+        );
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+      }
+      header {
+        padding: 18px 22px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      header h1 {
+        font-size: 18px;
+        margin: 0;
+        letter-spacing: 0.4px;
+      }
+      header .tag {
+        font-size: 12px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      main {
+        display: grid;
+        gap: 14px;
+        padding: 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 240px;
+        background-color: var(--card);
+        color: var(--fg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        resize: vertical;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", "Courier New", monospace;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      button,
+      input[type="file"]::file-selector-button {
+        appearance: none;
+        background: var(--panel);
+        color: var(--fg);
+        border: 1px solid var(--border);
+        padding: 10px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: 0.15s transform, 0.15s background, 0.15s border;
+      }
+      button:hover,
+      input[type="file"]::file-selector-button:hover {
+        transform: translateY(-1px);
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #04210e;
+        border-color: #16a34a;
+      }
+      .btn-ghost {
+        background: transparent;
+      }
+      .btn-danger {
+        background: var(--danger);
+        border-color: #b91c1c;
+        color: #1b0a0a;
+      }
+      .pill {
+        padding: 4px 8px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .preview {
+        background: var(--card);
+        border: 1px dashed var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        display: none;
+      }
+      .center {
+        display: flex;
+        justify-content: center;
+      }
+      .hidden {
+        display: none;
+      }
+      footer {
+        padding: 10px 16px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .drop {
+        border: 2px dashed var(--border);
+        border-radius: 12px;
+        padding: 10px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap card">
+      <header>
+        <h1>Base64 Decoder</h1>
+        <span class="tag">Funciona com Base64 e Base64URL</span>
+        <span class="tag">UTF‑8 seguro</span>
+      </header>
+
+      <main>
+        <div class="grid">
+          <section>
+            <label for="input" class="hint"
+              >Cole aqui o texto em Base64 / Base64URL (ou solte um arquivo
+              .txt)</label
+            >
+            <textarea
+              id="input"
+              placeholder="Ex.: SGVsbG8sIMOibXVuZG8h
+
+Dicas:
+• Aceita data URLs (ex.: data:text/plain;base64,SGVsbG8...)
+• Aceita JWT (pega o payload automaticamente)
+• Detecta Base64URL (substitui - e _ e corrige padding)"
+            ></textarea>
+            <div id="drop" class="drop hint">
+              Arraste e solte um arquivo .txt com conteúdo Base64 aqui
+            </div>
+            <div class="row" style="margin-top: 8px">
+              <button id="btnDecode" class="btn-primary">Decodificar</button>
+              <button
+                id="btnAuto"
+                title="Tenta detectar automaticamente o tipo (JWT, data URL etc.)"
+              >
+                Auto‑detectar & decodificar
+              </button>
+              <button id="btnClear" class="btn-danger">Limpar</button>
+              <label class="pill" id="stats">—</label>
+            </div>
+            <div class="row" style="margin-top: 6px">
+              <input
+                id="file"
+                type="file"
+                accept=".txt,.log,.jwt,.b64,.base64"
+              />
+            </div>
+          </section>
+          <section>
+            <label for="output" class="hint"
+              >Resultado (texto decodificado). Para binários, use os botões
+              abaixo.</label
+            >
+            <textarea
+              id="output"
+              placeholder="O resultado aparecerá aqui..."
+            ></textarea>
+            <div class="row" style="margin-top: 8px">
+              <button id="btnCopy">Copiar</button>
+              <button id="btnDownload">Baixar como arquivo</button>
+              <button id="btnAsImage" class="btn-ghost">
+                Tentar mostrar como imagem
+              </button>
+            </div>
+            <div id="imgWrap" class="preview center">
+              <img
+                id="img"
+                alt="Prévia"
+                style="max-width: 100%; border-radius: 10px"
+              />
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer>
+        <span>100% cliente • roda offline • não envia dados</span>
+        <span id="tip" class="hint"
+          >Dica: cole um JWT e clique em Auto‑detectar</span
+        >
+      </footer>
+    </div>
+
+    <script>
+      const $ = (sel) => document.querySelector(sel)
+      const input = $("#input")
+      const output = $("#output")
+      const stats = $("#stats")
+      const tip = $("#tip")
+      const imgWrap = $("#imgWrap")
+      const img = $("#img")
+
+      // Utilidades
+      function cleanBase64(s) {
+        if (!s) return ""
+        // Se for data URL, pegue a parte após a vírgula
+        const m = s.match(/^data:.*;base64,(.*)$/i)
+        if (m) return m[1].trim()
+        // Remover quebras de linha e espaços
+        s = s.replace(/\s+/g, "").trim()
+        // Base64URL -> Base64
+        s = s.replace(/-/g, "+").replace(/_/g, "/")
+        // Corrigir padding
+        const pad = s.length % 4
+        if (pad === 2) s += "=="
+        else if (pad === 3) s += "="
+        else if (pad !== 0 && s.length > 0) {
+          // caso inválido, deixamos como está; atob vai lançar
+        }
+        return s
+      }
+
+      function b64ToBytes(b64) {
+        const bin = atob(b64)
+        const bytes = new Uint8Array(bin.length)
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+        return bytes
+      }
+
+      function bytesToUtf8(bytes) {
+        try {
+          return new TextDecoder("utf-8", { fatal: false }).decode(bytes)
+        } catch {
+          // fallback bem simples (quebra acentos às vezes)
+          return Array.from(bytes)
+            .map((c) => String.fromCharCode(c))
+            .join("")
+        }
+      }
+
+      function isLikelyImage(bytes) {
+        // PNG, JPG, GIF, WebP assinaturas simples
+        const sig = Array.from(bytes.slice(0, 12))
+          .map((n) => n.toString(16).padStart(2, "0"))
+          .join("")
+        return (
+          sig.startsWith("89504e470d0a1a0a") || // PNG
+          sig.startsWith("ffd8") || // JPEG
+          sig.startsWith("47494638") || // GIF
+          sig.startsWith("52494646")
+        ) // RIFF (pode ser WebP)
+      }
+
+      function updateStats(bytes) {
+        if (!bytes) {
+          stats.textContent = "—"
+          return
+        }
+        const len = bytes.length
+        const kb = (len / 1024).toFixed(2)
+        stats.textContent = `${len} bytes (${kb} KB)`
+      }
+
+      function showImage(bytes) {
+        const blob = new Blob([bytes], { type: "application/octet-stream" })
+        const url = URL.createObjectURL(blob)
+        img.src = url
+        imgWrap.style.display = "block"
+      }
+
+      function hideImage() {
+        imgWrap.style.display = "none"
+        img.src = ""
+      }
+
+      function decodeBase64String(raw) {
+        hideImage()
+        output.value = ""
+        if (!raw || !raw.trim()) {
+          updateStats(null)
+          return
+        }
+        try {
+          const cleaned = cleanBase64(raw)
+          const bytes = b64ToBytes(cleaned)
+          updateStats(bytes)
+          const text = bytesToUtf8(bytes)
+          output.value = text
+          // Se parece imagem, ofereça o botão de prévia
+          if (isLikelyImage(bytes)) {
+            tip.textContent =
+              "Detectei binário. Clique em “Tentar mostrar como imagem”."
+          } else {
+            tip.textContent = "Decodificado como texto UTF‑8."
+          }
+        } catch (err) {
+          updateStats(null)
+          output.value = `Erro ao decodificar: ${err.message}`
+          tip.textContent =
+            "Verifique se o Base64 está correto (padding, caracteres)."
+        }
+      }
+
+      function autoDetectAndDecode() {
+        const raw = input.value.trim()
+        if (!raw) {
+          decodeBase64String(raw)
+          return
+        }
+        // Se for JWT (3 partes separadas por ponto), decodificar payload
+        const jwtParts = raw.split(".")
+        if (jwtParts.length === 3 && jwtParts[0].length && jwtParts[1].length) {
+          try {
+            const payloadClean = cleanBase64(jwtParts[1])
+            const json = bytesToUtf8(b64ToBytes(payloadClean))
+            output.value = JSON.stringify(JSON.parse(json), null, 2)
+            updateStats(new TextEncoder().encode(json))
+            tip.textContent = "Detecção: JWT (mostrando payload)."
+            hideImage()
+            return
+          } catch (e) {
+            /* cai no genérico abaixo */
+          }
+        }
+        // Se for data URL ou Base64/URL normal
+        decodeBase64String(raw)
+      }
+
+      // Eventos
+      $("#btnDecode").addEventListener("click", () =>
+        decodeBase64String(input.value)
+      )
+      $("#btnAuto").addEventListener("click", () => autoDetectAndDecode())
+      $("#btnClear").addEventListener("click", () => {
+        input.value = ""
+        output.value = ""
+        hideImage()
+        updateStats(null)
+        tip.textContent = "Pronto para decodificar."
+      })
+      $("#btnCopy").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(output.value)
+          tip.textContent = "Resultado copiado!"
+        } catch {
+          tip.textContent = "Não consegui copiar :("
+        }
+      })
+      $("#btnDownload").addEventListener("click", () => {
+        const blob = new Blob([output.value], {
+          type: "text/plain;charset=utf-8",
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = "resultado.txt"
+        a.click()
+        URL.revokeObjectURL(url)
+      })
+      $("#btnAsImage").addEventListener("click", () => {
+        const raw = input.value.trim()
+        if (!raw) {
+          tip.textContent = "Cole um Base64 primeiro."
+          return
+        }
+        try {
+          const cleaned = cleanBase64(raw)
+          const bytes = b64ToBytes(cleaned)
+          updateStats(bytes)
+          showImage(bytes)
+          tip.textContent = "Prévia gerada a partir dos bytes decodificados."
+        } catch (err) {
+          tip.textContent = "Não foi possível gerar a imagem."
+        }
+      })
+
+      // Upload de arquivo
+      $("#file").addEventListener("change", async (e) => {
+        const f = e.target.files?.[0]
+        if (!f) return
+        const txt = await f.text()
+        input.value = txt
+        tip.textContent = `Arquivo carregado: ${f.name}`
+      })
+
+      // Drag & drop
+      const drop = $("#drop")
+      ;["dragenter", "dragover"].forEach((ev) =>
+        drop.addEventListener(ev, (e) => {
+          e.preventDefault()
+          drop.style.borderColor = "#22c55e"
+        })
+      )
+      ;["dragleave", "drop"].forEach((ev) =>
+        drop.addEventListener(ev, (e) => {
+          e.preventDefault()
+          drop.style.borderColor = "var(--border)"
+        })
+      )
+      drop.addEventListener("drop", async (e) => {
+        const f = e.dataTransfer.files?.[0]
+        if (!f) return
+        input.value = await f.text()
+        tip.textContent = `Arquivo carregado: ${f.name}`
+      })
+
+      // Atalhos
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey && e.key.toLowerCase() === "enter") {
+          autoDetectAndDecode()
+        }
+      })
+    </script>
+  </body>
+</html>
